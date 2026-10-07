@@ -1,0 +1,12 @@
+{
+    "cmake.configureOnOpen": true,
+    "cmake.buildDirectory": "${workspaceFolder}/build",
+    "cmake.generator": "Ninja",
+    "C_Cpp.default.configurationProvider": "ms-vscode.cmake-tools",
+    "files.associations": {
+        "*.vert": "glsl",
+        "*.frag": "glsl",
+        "*.glsl": "glsl"
+    },
+    "editor.formatOnSave": true
+}
