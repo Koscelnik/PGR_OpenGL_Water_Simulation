@@ -14,11 +14,51 @@ void Camera::update(float scrollDelta, float dragDx, float dragDy, bool dragging
     if (dragging) {
         yaw += dragDx * sensitivity;
         pitch -= dragDy * sensitivity;
-        pitch = std::clamp(pitch, 5.0f, 89.0f);
+        pitch = std::clamp(pitch, minPitch, 89.0f);
     }
 
     distance -= scrollDelta * zoomSpeed;
     distance = std::clamp(distance, minDistance, maxDistance);
+}
+
+void Camera::panHorizontal(float forwardInput, float rightInput, float speed) {
+    float yawRad = glm::radians(yaw);
+    glm::vec3 fwd = glm::normalize(glm::vec3(-std::sin(yawRad), 0.0f, -std::cos(yawRad)));
+    glm::vec3 right = glm::normalize(glm::cross(fwd, glm::vec3(0.0f, 1.0f, 0.0f)));
+    target += (fwd * forwardInput + right * rightInput) * speed;
+}
+
+void Camera::panByScreenDrag(float dragDx, float dragDy) {
+    float scale = distance * 0.0022f;
+    panHorizontal(dragDy, -dragDx, scale);
+}
+
+void Camera::followThirdPerson(const glm::vec3& desiredTarget,
+                               float desiredYawDeg,
+                               float desiredPitchDeg,
+                               float desiredDist,
+                               float dt,
+                               bool snapImmediate) {
+    float clampedPitch = std::clamp(desiredPitchDeg, minPitch, 89.0f);
+    float clampedDist  = std::clamp(desiredDist, minDistance, maxDistance);
+
+    if (snapImmediate) {
+        target = desiredTarget;
+        yaw = desiredYawDeg;
+        pitch = clampedPitch;
+        distance = clampedDist;
+        return;
+    }
+
+    float safeDt = std::clamp(dt, 0.0f, 0.05f);
+    float tPos = 1.0f - std::exp(-10.0f * safeDt);
+    float tAng = 1.0f - std::exp(-7.5f * safeDt);
+
+    target = glm::mix(target, desiredTarget, tPos);
+    float yawDiff = std::fmod(desiredYawDeg - yaw + 540.0f, 360.0f) - 180.0f;
+    yaw += yawDiff * tAng;
+    pitch += (clampedPitch - pitch) * tAng;
+    distance += (clampedDist - distance) * tPos;
 }
 
 glm::vec3 Camera::getPosition() const {

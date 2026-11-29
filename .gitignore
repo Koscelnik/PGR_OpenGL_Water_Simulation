@@ -8,3 +8,9 @@ out/
 *.ilk
 CMakeSettings.json
 *.user
+*.pptx
+*.ppt
+*.ppsx
+*.potx
+~$*.pptx
+~$*.ppt

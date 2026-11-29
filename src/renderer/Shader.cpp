@@ -27,7 +27,7 @@ std::string Shader::readFile(const std::string& path) {
     return ss.str();
 }
 
-GLuint Shader::compileShader(GLenum type, const std::string& source) {
+GLuint Shader::compileShader(GLenum type, const std::string& source, const std::string& label) {
     GLuint shader = glCreateShader(type);
     const char* src = source.c_str();
     glShaderSource(shader, 1, &src, nullptr);
@@ -38,7 +38,7 @@ GLuint Shader::compileShader(GLenum type, const std::string& source) {
     if (!success) {
         char log[1024];
         glGetShaderInfoLog(shader, 1024, nullptr, log);
-        fprintf(stderr, "Shader compilation error:\n%s\n", log);
+        fprintf(stderr, "Shader compilation error (%s):\n%s\n", label.c_str(), log);
         glDeleteShader(shader);
         return 0;
     }
@@ -50,9 +50,13 @@ bool Shader::loadFromFiles(const std::string& vertPath, const std::string& fragP
     std::string fragSrc = readFile(fragPath);
     if (vertSrc.empty() || fragSrc.empty()) return false;
 
-    GLuint vert = compileShader(GL_VERTEX_SHADER, vertSrc);
-    GLuint frag = compileShader(GL_FRAGMENT_SHADER, fragSrc);
-    if (!vert || !frag) return false;
+    GLuint vert = compileShader(GL_VERTEX_SHADER, vertSrc, vertPath);
+    GLuint frag = compileShader(GL_FRAGMENT_SHADER, fragSrc, fragPath);
+    if (!vert || !frag) {
+        if (vert) glDeleteShader(vert);
+        if (frag) glDeleteShader(frag);
+        return false;
+    }
 
     program = glCreateProgram();
     glAttachShader(program, vert);
@@ -64,11 +68,58 @@ bool Shader::loadFromFiles(const std::string& vertPath, const std::string& fragP
     if (!success) {
         char log[1024];
         glGetProgramInfoLog(program, 1024, nullptr, log);
-        fprintf(stderr, "Shader link error:\n%s\n", log);
+        fprintf(stderr, "Shader link error (%s + %s):\n%s\n", vertPath.c_str(), fragPath.c_str(), log);
+        glDeleteProgram(program);
         program = 0;
     }
 
     glDeleteShader(vert);
+    glDeleteShader(frag);
+    return program != 0;
+}
+
+bool Shader::loadFromFiles(const std::string& vertPath,
+                           const std::string& tescPath,
+                           const std::string& tesePath,
+                           const std::string& fragPath) {
+    std::string vertSrc = readFile(vertPath);
+    std::string tescSrc = readFile(tescPath);
+    std::string teseSrc = readFile(tesePath);
+    std::string fragSrc = readFile(fragPath);
+    if (vertSrc.empty() || tescSrc.empty() || teseSrc.empty() || fragSrc.empty()) return false;
+
+    GLuint vert = compileShader(GL_VERTEX_SHADER, vertSrc, vertPath);
+    GLuint tesc = compileShader(GL_TESS_CONTROL_SHADER, tescSrc, tescPath);
+    GLuint tese = compileShader(GL_TESS_EVALUATION_SHADER, teseSrc, tesePath);
+    GLuint frag = compileShader(GL_FRAGMENT_SHADER, fragSrc, fragPath);
+    if (!vert || !tesc || !tese || !frag) {
+        if (vert) glDeleteShader(vert);
+        if (tesc) glDeleteShader(tesc);
+        if (tese) glDeleteShader(tese);
+        if (frag) glDeleteShader(frag);
+        return false;
+    }
+
+    program = glCreateProgram();
+    glAttachShader(program, vert);
+    glAttachShader(program, tesc);
+    glAttachShader(program, tese);
+    glAttachShader(program, frag);
+    glLinkProgram(program);
+
+    GLint success;
+    glGetProgramiv(program, GL_LINK_STATUS, &success);
+    if (!success) {
+        char log[1024];
+        glGetProgramInfoLog(program, 1024, nullptr, log);
+        fprintf(stderr, "Shader link error (%s):\n%s\n", vertPath.c_str(), log);
+        glDeleteProgram(program);
+        program = 0;
+    }
+
+    glDeleteShader(vert);
+    glDeleteShader(tesc);
+    glDeleteShader(tese);
     glDeleteShader(frag);
     return program != 0;
 }
@@ -92,8 +143,28 @@ void Shader::setFloat(const char* name, float value) const {
     glUniform1f(glGetUniformLocation(program, name), value);
 }
 
+void Shader::setVec2(const char* name, const glm::vec2& value) const {
+    glUniform2fv(glGetUniformLocation(program, name), 1, glm::value_ptr(value));
+}
+
 void Shader::setVec3(const char* name, const glm::vec3& value) const {
     glUniform3fv(glGetUniformLocation(program, name), 1, glm::value_ptr(value));
+}
+
+void Shader::setVec4(const char* name, const glm::vec4& value) const {
+    glUniform4fv(glGetUniformLocation(program, name), 1, glm::value_ptr(value));
+}
+
+void Shader::setVec4Array(const char* name, const glm::vec4* values, int count) const {
+    if (count <= 0 || !values) return;
+    GLint loc = glGetUniformLocation(program, name);
+    if (loc == -1) {
+        std::string firstElem = std::string(name) + "[0]";
+        loc = glGetUniformLocation(program, firstElem.c_str());
+    }
+    if (loc != -1) {
+        glUniform4fv(loc, count, glm::value_ptr(values[0]));
+    }
 }
 
 void Shader::setMat3(const char* name, const glm::mat3& value) const {

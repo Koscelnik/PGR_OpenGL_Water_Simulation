@@ -1,5 +1,6 @@
 #pragma once
 #include "simulation/IWaterMethod.h"
+#include <glm/glm.hpp>
 #include <memory>
 #include <vector>
 #include <cstdint>
@@ -32,6 +33,12 @@ public:
     void addDisturbance(float worldX, float worldZ, float radius, float strength);
     void setObstacleMask(const std::vector<uint8_t>& mask);
     void setObstacleData(const std::vector<uint8_t>& mask, const std::vector<float>& heights);
+    void shiftGrid(int dxCells, int dzCells);
+    void setAbsorbingBorder(bool enabled);
+
+    void setGridCenter(const glm::vec2& center) { gridCenter = center; }
+    glm::vec2 getGridCenter() const { return gridCenter; }
+    float sampleHeightAt(float worldX, float worldZ) const;
 
     bool worldToGrid(float worldX, float worldZ, int& gx, int& gz) const;
     void gridToWorld(int gx, int gz, float& worldX, float& worldZ) const;
@@ -41,6 +48,7 @@ private:
     int currentMethod = 0;
     int gridW = 128, gridH = 128;
     float spacing = 0.5f;
+    glm::vec2 gridCenter{0.0f};
     std::vector<float> emptyMap;
     std::vector<uint8_t> cachedObstacleMask;
     std::vector<float> cachedObstacleHeights;

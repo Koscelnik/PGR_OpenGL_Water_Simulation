@@ -2,7 +2,8 @@
 
 enum class InteractionMode {
     DisturbWater = 0,
-    PlaceBlock   = 1
+    PlaceBlock   = 1,
+    PlaceBoat    = 2
 };
 
 struct InteractionSettings {

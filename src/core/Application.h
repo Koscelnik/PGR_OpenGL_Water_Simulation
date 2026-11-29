@@ -7,6 +7,8 @@
 #include "simulation/WaterMesh.h"
 #include "simulation/ObstacleManager.h"
 #include "simulation/InteractionSettings.h"
+#include "simulation/BoatController.h"
+#include "ocean/OceanParams.h"
 #include "ui/UIManager.h"
 
 class Application {
@@ -19,6 +21,7 @@ private:
     void processInput();
     void update();
     void render();
+    void applySceneModeCamera(WaterSceneMode mode);
 
     static void scrollCallback(GLFWwindow* w, double xoff, double yoff);
 
@@ -31,6 +34,18 @@ private:
     ObstacleManager     obstacles;
     UIManager           ui;
     InteractionSettings interaction;
+
+    WaterSceneMode      sceneMode = WaterSceneMode::HybridOcean;
+    WaterSceneMode      lastSceneMode = WaterSceneMode::HybridOcean;
+    OceanParams         oceanParams;
+    float               oceanTime = 0.0f;
+    BoatController      boat;
+
+    // Boat driving input per frame
+    float     boatThrottle = 0.0f;
+    float     boatSteer = 0.0f;
+    bool      boatBoost = false;
+    bool      lastCKeyState = false;
 
     // Mouse & interaction state
     double    lastMouseX = 0, lastMouseY = 0;

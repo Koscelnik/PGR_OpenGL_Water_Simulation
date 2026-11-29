@@ -56,4 +56,15 @@ public:
         setObstacleMask(obstacleMask);
         (void)obstacleHeights;
     }
+
+    /// Shift simulation grid by integer cell offsets (used when local grid follows camera)
+    virtual void shiftGrid(int dxCells, int dzCells) {
+        (void)dxCells;
+        (void)dzCells;
+    }
+
+    /// Enable or disable absorbing sponge boundary (used when overlaid onto infinite ocean)
+    virtual void setAbsorbingBorder(bool enabled) {
+        (void)enabled;
+    }
 };

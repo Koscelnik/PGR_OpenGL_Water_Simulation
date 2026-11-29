@@ -112,6 +112,33 @@ void ObstacleRenderer::draw(const std::vector<ObstacleBlock>& blocks,
     glBindVertexArray(0);
 }
 
+void ObstacleRenderer::drawBoxes(const std::vector<std::pair<glm::mat4, glm::vec3>>& boxes,
+                                 const glm::mat4& view,
+                                 const glm::mat4& proj,
+                                 const glm::vec3& camPos,
+                                 const glm::vec3& lightDir) {
+    if (boxes.empty()) return;
+
+    shader.use();
+    shader.setMat4("uView", view);
+    shader.setMat4("uProjection", proj);
+    shader.setVec3("uCameraPos", camPos);
+    shader.setVec3("uLightDir", lightDir);
+
+    glBindVertexArray(cubeVao);
+
+    for (const auto& [model, color] : boxes) {
+        glm::mat3 normMat = glm::transpose(glm::inverse(glm::mat3(model)));
+        shader.setMat4("uModel", model);
+        shader.setMat3("uNormalMatrix", normMat);
+        shader.setVec3("uBlockColor", color);
+        shader.setFloat("uIsSelected", 0.0f);
+        glDrawElements(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0);
+    }
+
+    glBindVertexArray(0);
+}
+
 void ObstacleRenderer::destroy() {
     shader.destroy();
     if (cubeVao) { glDeleteVertexArrays(1, &cubeVao); cubeVao = 0; }

@@ -2,6 +2,7 @@
 #include <imgui.h>
 #include <cmath>
 #include <algorithm>
+#include <cstring>
 
 void WaveEquationMethod::init(int w, int h, float sp) {
     gridW = w;
@@ -12,6 +13,8 @@ void WaveEquationMethod::init(int w, int h, float sp) {
     heights.assign(total, 0.0f);
     newHeights.assign(total, 0.0f);
     velocities.assign(total, 0.0f);
+    shiftScratchH.assign(total, 0.0f);
+    shiftScratchV.assign(total, 0.0f);
     if (static_cast<int>(obstacles.size()) != total) {
         obstacles.assign(total, 0);
     }
@@ -75,10 +78,29 @@ void WaveEquationMethod::stepSimulation(float dt) {
 
             // Velocity integration with exponential damping
             float v = (velocities[idx] + accel * dt) * dampFactor;
+
+            // Smooth absorbing sponge layer at outer border for seamless ocean overlay
+            if (absorbingBorder) {
+                int edgeDist = std::min({x, gridW - 1 - x, z, gridH - 1 - z});
+                if (edgeDist < 8) {
+                    float edgeFactor = static_cast<float>(edgeDist) / 8.0f;
+                    float sponge = std::exp(-(1.0f - edgeFactor) * (1.0f - edgeFactor) * 14.0f * dt);
+                    v *= sponge;
+                }
+            }
+
             velocities[idx] = v;
 
             // Height integration
             float newH = hCenter + v * dt;
+            if (absorbingBorder) {
+                int edgeDist = std::min({x, gridW - 1 - x, z, gridH - 1 - z});
+                if (edgeDist < 8) {
+                    float edgeFactor = static_cast<float>(edgeDist) / 8.0f;
+                    float sponge = std::exp(-(1.0f - edgeFactor) * (1.0f - edgeFactor) * 8.0f * dt);
+                    newH *= sponge;
+                }
+            }
             newHeights[idx] = newH;
             sumH += newH;
             waterCount++;
@@ -149,6 +171,38 @@ void WaveEquationMethod::reset() {
     std::fill(heights.begin(), heights.end(), 0.0f);
     std::fill(newHeights.begin(), newHeights.end(), 0.0f);
     std::fill(velocities.begin(), velocities.end(), 0.0f);
+}
+
+void WaveEquationMethod::shiftGrid(int dxCells, int dzCells) {
+    if (dxCells == 0 && dzCells == 0) return;
+
+    const int total = gridW * gridH;
+    if (static_cast<int>(shiftScratchH.size()) != total) {
+        shiftScratchH.assign(total, 0.0f);
+        shiftScratchV.assign(total, 0.0f);
+    } else {
+        std::fill(shiftScratchH.begin(), shiftScratchH.end(), 0.0f);
+        std::fill(shiftScratchV.begin(), shiftScratchV.end(), 0.0f);
+    }
+
+    const int srcXStart = std::max(0, dxCells);
+    const int dstXStart = std::max(0, -dxCells);
+    const int copyCols  = gridW - std::abs(dxCells);
+
+    if (copyCols > 0) {
+        for (int nz = 0; nz < gridH; ++nz) {
+            int oz = nz + dzCells;
+            if (oz < 0 || oz >= gridH) continue;
+            const int dstIdx = nz * gridW + dstXStart;
+            const int srcIdx = oz * gridW + srcXStart;
+            std::memcpy(&shiftScratchH[dstIdx], &heights[srcIdx], static_cast<size_t>(copyCols) * sizeof(float));
+            std::memcpy(&shiftScratchV[dstIdx], &velocities[srcIdx], static_cast<size_t>(copyCols) * sizeof(float));
+        }
+    }
+
+    heights.swap(shiftScratchH);
+    velocities.swap(shiftScratchV);
+    std::fill(newHeights.begin(), newHeights.end(), 0.0f);
 }
 
 void WaveEquationMethod::renderUI() {

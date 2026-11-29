@@ -26,7 +26,8 @@ public:
 
     /// Rasterizes all active 3D blocks onto a 2D water grid mask (1 = solid obstacle, 0 = water)
     bool rasterizeToGrid(std::vector<uint8_t>& obstacleGrid,
-                         int gridW, int gridH, float spacing, float waterY = 0.0f);
+                         int gridW, int gridH, float spacing, float waterY = 0.0f,
+                         float centerX = 0.0f, float centerZ = 0.0f);
 
     bool isDirty() const { return dirty; }
     void markDirty() { dirty = true; }

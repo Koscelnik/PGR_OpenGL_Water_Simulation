@@ -1,16 +1,33 @@
 #include "renderer/Renderer.h"
 #include "simulation/WaterMesh.h"
+#include "simulation/BoatController.h"
 #include <glad/gl.h>
 #include <algorithm>
+#include <utility>
 
 bool Renderer::init() {
     if (!waterShader.loadFromFiles("shaders/water.vert", "shaders/water.frag")) {
+        return false;
+    }
+    if (!waterRipplesShader.loadFromFiles("shaders/water.vert", "shaders/water_ripples.frag")) {
+        return false;
+    }
+    if (!waterFoamShader.loadFromFiles("shaders/water.vert", "shaders/water_foam.frag")) {
+        return false;
+    }
+    if (!waterDetailedFoamShader.loadFromFiles("shaders/water.vert", "shaders/water_detailed_foam.frag")) {
         return false;
     }
     if (!obstacleRenderer.init()) {
         return false;
     }
     if (!cursorRenderer.init()) {
+        return false;
+    }
+    if (!skyRenderer.init()) {
+        return false;
+    }
+    if (!oceanRenderer.init()) {
         return false;
     }
     return true;
@@ -27,21 +44,52 @@ void Renderer::beginFrame(const Camera& camera, int viewportW, int viewportH) {
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 }
 
-void Renderer::renderWater(WaterMesh& mesh) {
-    waterShader.use();
+void Renderer::renderSky(const OceanParams& params) {
+    skyRenderer.draw(viewMatrix, projMatrix, params.getSunDirection(),
+                     params.skyZenithColor, params.skyHorizonColor);
+}
+
+void Renderer::renderOcean(const OceanParams& params, float totalTime,
+                           const glm::vec2& localCenter, float localHalfW, float localHalfH) {
+    oceanRenderer.draw(params, viewMatrix, projMatrix, cameraPos, params.getSunDirection(),
+                       totalTime, wireframe, localCenter, localHalfW, localHalfH);
+}
+
+void Renderer::renderWater(WaterMesh& mesh, float totalTime) {
+    Shader* activeShader = &waterShader;
+    switch (localShaderMode) {
+    case LocalWaterShaderMode::Basic:         activeShader = &waterShader; break;
+    case LocalWaterShaderMode::MicroRipples:  activeShader = &waterRipplesShader; break;
+    case LocalWaterShaderMode::SharpWaveFoam: activeShader = &waterFoamShader; break;
+    case LocalWaterShaderMode::Combined:      activeShader = &waterDetailedFoamShader; break;
+    }
+
+    activeShader->use();
 
     glm::mat4 model(1.0f);
-    waterShader.setMat4("uModel", model);
-    waterShader.setMat4("uView", viewMatrix);
-    waterShader.setMat4("uProjection", projMatrix);
-    waterShader.setVec3("uCameraPos", cameraPos);
-    waterShader.setVec3("uLightDir", lightDir);
-    waterShader.setVec3("uWaterColor", waterColor);
-    waterShader.setVec3("uSpecularColor", specularColor);
-    waterShader.setFloat("uAmbientStrength", ambientStrength);
-    waterShader.setFloat("uSpecularPower", specularPower);
-    waterShader.setFloat("uHeightMin", -2.0f);
-    waterShader.setFloat("uHeightMax",  2.0f);
+    activeShader->setMat4("uModel", model);
+    activeShader->setMat4("uView", viewMatrix);
+    activeShader->setMat4("uProjection", projMatrix);
+    activeShader->setVec3("uCameraPos", cameraPos);
+    activeShader->setVec3("uLightDir", lightDir);
+    activeShader->setVec3("uWaterColor", waterColor);
+    activeShader->setVec3("uSpecularColor", specularColor);
+    activeShader->setFloat("uAmbientStrength", ambientStrength);
+    activeShader->setFloat("uSpecularPower", specularPower);
+    activeShader->setFloat("uHeightMin", -2.0f);
+    activeShader->setFloat("uHeightMax",  2.0f);
+
+    if (localShaderMode != LocalWaterShaderMode::Basic) {
+        activeShader->setFloat("uTime", totalTime);
+        activeShader->setFloat("uRippleStrength", localMicroRippleStrength);
+        activeShader->setFloat("uRippleScale", localMicroRippleScale);
+        activeShader->setFloat("uFoamThreshold", localFoamThreshold);
+        activeShader->setFloat("uFoamIntensity", localFoamIntensity);
+        activeShader->setVec3("uFoamColor", localFoamColor);
+    }
+
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
     if (wireframe) {
         glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
@@ -59,6 +107,21 @@ void Renderer::renderObstacles(const std::vector<ObstacleBlock>& blocks, int sel
     obstacleRenderer.draw(blocks, selectedIdx, viewMatrix, projMatrix, cameraPos, lightDir);
 }
 
+void Renderer::renderBoat(const BoatController& boat) {
+    if (!boat.isActive()) return;
+    auto parts = boat.getRenderParts();
+    if (parts.empty()) return;
+
+    std::vector<std::pair<glm::mat4, glm::vec3>> boxes;
+    boxes.reserve(parts.size());
+    for (const auto& p : parts) {
+        boxes.emplace_back(p.model, p.color);
+    }
+
+    glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+    obstacleRenderer.drawBoxes(boxes, viewMatrix, projMatrix, cameraPos, lightDir);
+}
+
 void Renderer::renderCursor(const glm::vec3& position, float radius, const glm::vec4& color, bool isActive) {
     cursorRenderer.draw(viewMatrix, projMatrix, position, radius, color, isActive);
 }
@@ -68,7 +131,12 @@ void Renderer::endFrame() {
 }
 
 void Renderer::destroy() {
+    oceanRenderer.destroy();
+    skyRenderer.destroy();
     cursorRenderer.destroy();
     obstacleRenderer.destroy();
+    waterDetailedFoamShader.destroy();
+    waterFoamShader.destroy();
+    waterRipplesShader.destroy();
     waterShader.destroy();
 }
