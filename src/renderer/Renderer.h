@@ -22,6 +22,8 @@ public:
                      const glm::vec2& localCenter, float localHalfW, float localHalfH);
     void renderWater(WaterMesh& mesh, float totalTime = 0.0f);
     void renderObstacles(const std::vector<ObstacleBlock>& blocks, int selectedIdx = -1);
+    void renderObstaclePreview(const ObstacleBlock& previewBlock);
+    void setBoatWake(const BoatController& boat);
     void renderBoat(const BoatController& boat);
     void renderCursor(const glm::vec3& position, float radius, const glm::vec4& color, bool isActive = false);
     void endFrame();
@@ -29,6 +31,7 @@ public:
 
     // Public rendering params (editable from UI)
     bool wireframe = false;
+    bool msaaEnabled = true;
     glm::vec3 lightDir = glm::normalize(glm::vec3(0.5f, 1.0f, 0.3f));
     glm::vec3 waterColor = glm::vec3(0.1f, 0.4f, 0.8f);
     glm::vec3 specularColor = glm::vec3(1.0f);
@@ -40,8 +43,8 @@ public:
     LocalWaterShaderMode localShaderMode = LocalWaterShaderMode::Combined;
     float localMicroRippleStrength = 0.35f;
     float localMicroRippleScale    = 1.80f;
-    float localFoamThreshold       = 0.35f;
-    float localFoamIntensity       = 1.05f;
+    float localFoamThreshold       = 0.55f;
+    float localFoamIntensity       = 0.61f;
     glm::vec3 localFoamColor       = glm::vec3(0.94f, 0.97f, 1.0f);
 
     ObstacleRenderer& getObstacleRenderer() { return obstacleRenderer; }
@@ -60,4 +63,8 @@ private:
     glm::mat4 viewMatrix{1.0f};
     glm::mat4 projMatrix{1.0f};
     glm::vec3 cameraPos{0.0f};
+
+    glm::vec4 boatWakePoints[48]{};
+    int boatWakeCount = 0;
+    glm::vec4 boatWakeBounds{0.0f};
 };

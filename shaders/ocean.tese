@@ -89,22 +89,25 @@ void main() {
 
     // Hybrid coupling: overlay interactive 2D Wave Equation distortion onto close ocean waves
     if (uBlendLocalWater != 0 && uLocalHalfSize.x > 0.0 && uLocalHalfSize.y > 0.0) {
-        vec2 uv = (restXZ - uLocalCenter + uLocalHalfSize) / (2.0 * uLocalHalfSize);
-        vec2 fadeV = smoothstep(vec2(0.0), vec2(0.14), uv) * smoothstep(vec2(1.0), vec2(0.86), uv);
+        vec2 normPos = (worldPos.xz - uLocalCenter + uLocalHalfSize) / (2.0 * uLocalHalfSize);
+        vec2 fadeV = smoothstep(vec2(0.0), vec2(0.14), normPos) * smoothstep(vec2(1.0), vec2(0.86), normPos);
         float fade = fadeV.x * fadeV.y;
 
         if (fade > 0.0001) {
+            vec2 texSize = vec2(textureSize(uLocalHeightTex, 0));
+            vec2 texel = 1.0 / texSize;
+            vec2 uv = (normPos * (texSize - 1.0) + 0.5) * texel;
+
             float localH = texture(uLocalHeightTex, uv).r;
             localHOut = localH * uLocalRippleScale * fade;
             worldPos.y += localHOut;
 
-            vec2 texel = 1.0 / vec2(textureSize(uLocalHeightTex, 0));
             float hL = texture(uLocalHeightTex, uv - vec2(texel.x, 0.0)).r;
             float hR = texture(uLocalHeightTex, uv + vec2(texel.x, 0.0)).r;
             float hD = texture(uLocalHeightTex, uv - vec2(0.0, texel.y)).r;
             float hU = texture(uLocalHeightTex, uv + vec2(0.0, texel.y)).r;
 
-            vec2 worldStep = texel * (2.0 * uLocalHalfSize);
+            vec2 worldStep = (2.0 * uLocalHalfSize) / max(texSize - 1.0, vec2(1.0));
             float dHx = ((hR - hL) / max(2.0 * worldStep.x, 0.001)) * uLocalRippleScale * fade;
             float dHz = ((hU - hD) / max(2.0 * worldStep.y, 0.001)) * uLocalRippleScale * fade;
 
@@ -115,7 +118,7 @@ void main() {
             // Crest Laplacian & slope sharpness for local disturbance foam
             float lap = (4.0 * localH - (hL + hR + hD + hU)) * uLocalRippleScale * fade;
             float slopeMag = length(vec2(dHx, dHz));
-            localSharp = clamp(slopeMag * 0.70 + max(lap, 0.0) * 2.2 + max(localHOut, 0.0) * 0.45, 0.0, 3.0);
+            localSharp = clamp(slopeMag * 0.55 + max(lap, 0.0) * 1.8 + smoothstep(0.08, 0.65, localHOut) * 0.50, 0.0, 2.5);
         }
     }
 

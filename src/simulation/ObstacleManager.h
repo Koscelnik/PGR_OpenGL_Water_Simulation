@@ -11,10 +11,13 @@ public:
 
     ObstacleBlock& addBlock(const glm::vec3& pos = glm::vec3(0.0f, 0.5f, 0.0f),
                             const glm::vec3& size = glm::vec3(6.0f, 1.8f, 2.0f),
-                            const glm::vec3& rot = glm::vec3(0.0f));
+                            const glm::vec3& rot = glm::vec3(0.0f),
+                            const glm::vec3& color = glm::vec3(0.52f, 0.56f, 0.62f));
     void removeBlock(int index);
     void duplicateBlock(int index);
     void clear();
+
+    int pickBlock(const glm::vec3& rayOrigin, const glm::vec3& rayDir) const;
 
     const std::vector<ObstacleBlock>& getBlocks() const { return blocks; }
     std::vector<ObstacleBlock>& getBlocks() { return blocks; }

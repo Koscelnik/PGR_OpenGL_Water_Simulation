@@ -80,7 +80,7 @@ glm::mat4 Camera::getProjectionMatrix(float aspect) const {
     return glm::perspective(glm::radians(fov), aspect, nearPlane, farPlane);
 }
 
-bool Camera::castRayToPlane(float screenX, float screenY, int screenW, int screenH, float planeY, glm::vec3& hitPoint) const {
+bool Camera::getRay(float screenX, float screenY, int screenW, int screenH, glm::vec3& rayOrigin, glm::vec3& rayDir) const {
     if (screenW <= 0 || screenH <= 0) return false;
 
     float ndcX = (2.0f * screenX) / static_cast<float>(screenW) - 1.0f;
@@ -97,8 +97,14 @@ bool Camera::castRayToPlane(float screenX, float screenY, int screenW, int scree
     glm::vec3 pNear = glm::vec3(nearPoint) / nearPoint.w;
     glm::vec3 pFar  = glm::vec3(farPoint) / farPoint.w;
 
-    glm::vec3 rayDir = glm::normalize(pFar - pNear);
-    glm::vec3 rayOrigin = pNear;
+    rayDir = glm::normalize(pFar - pNear);
+    rayOrigin = pNear;
+    return true;
+}
+
+bool Camera::castRayToPlane(float screenX, float screenY, int screenW, int screenH, float planeY, glm::vec3& hitPoint) const {
+    glm::vec3 rayOrigin, rayDir;
+    if (!getRay(screenX, screenY, screenW, screenH, rayOrigin, rayDir)) return false;
 
     if (std::abs(rayDir.y) < 1e-6f) return false;
 

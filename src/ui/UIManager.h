@@ -1,5 +1,6 @@
 #pragma once
 #include "ui/IPanel.h"
+#include "ocean/OceanParams.h"
 #include <vector>
 #include <memory>
 
@@ -18,6 +19,8 @@ public:
         return ref;
     }
 
+    void setSceneModePtr(WaterSceneMode* modePtr) { sceneModePtr = modePtr; }
+
     void beginFrame();
     void render();
     void endFrame();
@@ -28,4 +31,5 @@ public:
 
 private:
     std::vector<std::unique_ptr<IPanel>> panels;
+    WaterSceneMode* sceneModePtr = nullptr;
 };

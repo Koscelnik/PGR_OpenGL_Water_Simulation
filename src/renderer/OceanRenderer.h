@@ -21,7 +21,10 @@ public:
               bool wireframe,
               const glm::vec2& localCenter,
               float localHalfW,
-              float localHalfH);
+              float localHalfH,
+              const glm::vec4* boatWake = nullptr,
+              int boatWakeCount = 0,
+              const glm::vec4& boatWakeBounds = glm::vec4(0.0f));
     void destroy();
 
     int getMaxHardwareTessLevel() const { return maxHardwareTessLevel; }

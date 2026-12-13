@@ -18,7 +18,8 @@ enum class OceanDebugView {
     Shaded      = 0,
     LodRings    = 1,
     TessHeatmap = 2,
-    Normals     = 3
+    Normals     = 3,
+    SimBorders  = 4
 };
 
 enum class OceanPreset {
@@ -57,8 +58,8 @@ struct OceanParams {
     glm::vec3 shallowColor         = glm::vec3(0.03f, 0.28f, 0.34f);
     glm::vec3 sssColor             = glm::vec3(0.06f, 0.55f, 0.48f);
     glm::vec3 foamColor            = glm::vec3(0.92f, 0.96f, 1.0f);
-    float     foamThreshold        = 0.42f;
-    float     foamIntensity        = 0.80f;
+    float     foamThreshold        = 0.64f;
+    float     foamIntensity        = 1.08f;
     float     detailNormalStrength = 0.28f;
     float     fogDistance          = 1900.0f;
     float     sunElevationDeg      = 22.0f;
@@ -74,8 +75,8 @@ struct OceanParams {
     bool           enableMicroRipples = true;
     float          microRippleFreq    = 1.0f;
     bool           enableLocalSharpFoam = true;
-    float          localFoamThreshold = 0.26f;
-    float          localFoamIntensity = 1.30f;
+    float          localFoamThreshold = 0.55f;
+    float          localFoamIntensity = 0.61f;
     OceanPreset    activePreset       = OceanPreset::Moderate;
 
     // ── Precomputed GPU Wave Uniforms ──────────────────────────

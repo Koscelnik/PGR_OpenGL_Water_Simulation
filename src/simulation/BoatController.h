@@ -31,6 +31,9 @@ public:
 
     void emitWake(WaterSimulation& sim, float dt, float totalTime, float throttleInput);
 
+    static constexpr int MAX_WAKE_POINTS = 48;
+    void getWakeUniformData(glm::vec4 outPoints[MAX_WAKE_POINTS], int& outCount, glm::vec4& outBounds) const;
+
     std::vector<BoatRenderPart> getRenderParts() const;
 
     bool isActive() const { return active; }
@@ -90,4 +93,13 @@ private:
     float speed = 0.0f;
     float verticalVelocity = 0.0f;
     float currentSteer = 0.0f;
+
+    struct WakeSample {
+        glm::vec2 pos{0.0f};
+        float width = 1.0f;
+        float baseStrength = 0.0f;
+        float age = 0.0f;
+    };
+    std::vector<WakeSample> wakeTrail;
+    float wakeEmitTimer = 0.0f;
 };

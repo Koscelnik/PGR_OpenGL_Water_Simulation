@@ -23,6 +23,7 @@ public:
     float     getPitch() const { return pitch; }
     void      setTarget(const glm::vec3& t) { target = t; }
 
+    bool getRay(float screenX, float screenY, int screenW, int screenH, glm::vec3& rayOrigin, glm::vec3& rayDir) const;
     bool castRayToPlane(float screenX, float screenY, int screenW, int screenH, float planeY, glm::vec3& hitPoint) const;
 
     // Public params (editable from UI)

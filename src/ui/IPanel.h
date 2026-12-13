@@ -15,5 +15,17 @@ public:
     /// Render panel content (called inside ImGui::Begin/End)
     virtual void render() = 0;
 
-    bool visible = true;
+    void setDefaultLayout(bool isVisible, float x, float y, float w = 340.0f, float h = 0.0f) {
+        visible = isVisible;
+        defaultPosX = x;
+        defaultPosY = y;
+        defaultWidth = w;
+        defaultHeight = h;
+    }
+
+    bool visible = false;
+    float defaultPosX = -1.0f;
+    float defaultPosY = -1.0f;
+    float defaultWidth = 340.0f;
+    float defaultHeight = 0.0f;
 };

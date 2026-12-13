@@ -37,8 +37,8 @@ float computeBaseTess(vec2 worldMid, float edgeLen, float maxT) {
 
     // Boost tessellation inside the close local distortion zone so wave-equation ripples are crisp
     if (uBlendLocalWater != 0 && uLocalHalfSize.x > 0.0 && uLocalHalfSize.y > 0.0) {
-        if (abs(worldMid.x - uLocalCenter.x) <= uLocalHalfSize.x + edgeLen &&
-            abs(worldMid.y - uLocalCenter.y) <= uLocalHalfSize.y + edgeLen) {
+        if (abs(worldMid.x - uLocalCenter.x) <= uLocalHalfSize.x + edgeLen + uMaxHorizDisp &&
+            abs(worldMid.y - uLocalCenter.y) <= uLocalHalfSize.y + edgeLen + uMaxHorizDisp) {
             float targetLocalTess = clamp(floor(edgeLen / 0.5 + 0.5), 1.0, maxT);
             baseTess = max(baseTess, targetLocalTess);
         }

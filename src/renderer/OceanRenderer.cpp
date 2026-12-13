@@ -62,7 +62,10 @@ void OceanRenderer::draw(const OceanParams& params,
                          bool wireframe,
                          const glm::vec2& localCenter,
                          float localHalfW,
-                         float localHalfH) {
+                         float localHalfH,
+                         const glm::vec4* boatWake,
+                         int boatWakeCount,
+                         const glm::vec4& boatWakeBounds) {
     const float snapStep = oceanMesh.getBasePatchSize();
     const glm::vec2 gridOrigin(
         std::floor(cameraPos.x / snapStep) * snapStep,
@@ -122,6 +125,12 @@ void OceanRenderer::draw(const OceanParams& params,
     oceanShader.setInt("uEnableLocalSharpFoam", params.enableLocalSharpFoam ? 1 : 0);
     oceanShader.setFloat("uLocalFoamThreshold", params.localFoamThreshold);
     oceanShader.setFloat("uLocalFoamIntensity", params.localFoamIntensity);
+
+    oceanShader.setInt("uBoatWakeCount", boatWakeCount);
+    oceanShader.setVec4("uBoatWakeBounds", boatWakeBounds);
+    if (boatWakeCount > 0 && boatWake != nullptr) {
+        oceanShader.setVec4Array("uBoatWake", boatWake, boatWakeCount);
+    }
 
     if (wireframe) {
         glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);

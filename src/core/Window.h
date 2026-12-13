@@ -20,10 +20,14 @@ public:
     bool isMouseButtonPressed(int button) const;
     void getMousePosition(double& x, double& y) const;
 
+    void setVSync(bool enabled);
+    bool isVSync() const { return vsyncEnabled; }
+
 private:
     static void framebufferSizeCallback(GLFWwindow* window, int width, int height);
 
     GLFWwindow* window = nullptr;
     int width = 0;
     int height = 0;
+    bool vsyncEnabled = false;
 };

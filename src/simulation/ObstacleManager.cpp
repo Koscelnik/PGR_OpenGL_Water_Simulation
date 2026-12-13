@@ -7,13 +7,14 @@ void ObstacleManager::init() {
     createAngledJettyPreset();
 }
 
-ObstacleBlock& ObstacleManager::addBlock(const glm::vec3& pos, const glm::vec3& size, const glm::vec3& rot) {
+ObstacleBlock& ObstacleManager::addBlock(const glm::vec3& pos, const glm::vec3& size, const glm::vec3& rot, const glm::vec3& color) {
     ObstacleBlock b;
     b.id = nextId++;
     b.name = "Block " + std::to_string(b.id);
     b.position = pos;
     b.scale = size;
     b.rotation = rot;
+    b.color = color;
     blocks.push_back(b);
     selectedIdx = static_cast<int>(blocks.size()) - 1;
     dirty = true;
@@ -47,6 +48,19 @@ void ObstacleManager::clear() {
     selectedIdx = -1;
     dirty = true;
     cachedCellCount = 0;
+}
+
+int ObstacleManager::pickBlock(const glm::vec3& rayOrigin, const glm::vec3& rayDir) const {
+    int closestIdx = -1;
+    float closestT = 1e9f;
+    for (int i = 0; i < static_cast<int>(blocks.size()); ++i) {
+        float t = 0.0f;
+        if (blocks[i].intersectRay(rayOrigin, rayDir, t) && t < closestT) {
+            closestT = t;
+            closestIdx = i;
+        }
+    }
+    return closestIdx;
 }
 
 void ObstacleManager::setSelectedBlockIndex(int idx) {

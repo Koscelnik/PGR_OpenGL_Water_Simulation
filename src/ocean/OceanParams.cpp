@@ -143,8 +143,8 @@ void OceanParams::applyPreset(OceanPreset preset) {
         minWavelength = 7.0f;
         maxWavelength = 160.0f;
         windSpreadDeg = 42.0f;
-        foamThreshold = 0.42f;
-        foamIntensity = 0.80f;
+        foamThreshold = 0.64f;
+        foamIntensity = 1.08f;
         detailNormalStrength = 0.28f;
         fogDistance = 1900.0f;
         sunElevationDeg = 22.0f;
@@ -211,7 +211,6 @@ glm::vec3 OceanParams::getSunDirection() const {
 }
 
 glm::vec3 OceanParams::evaluateWaveSurface(float worldX, float worldZ, float time, const glm::vec3& cameraPos) const {
-    glm::vec2 restXZ(worldX, worldZ);
     float camDist = glm::length(glm::vec3(worldX, 0.0f, worldZ) - cameraPos);
 
     auto smoothstepf = [](float edge0, float edge1, float x) {
@@ -219,30 +218,42 @@ glm::vec3 OceanParams::evaluateWaveSurface(float worldX, float worldZ, float tim
         return t * t * (3.0f - 2.0f * t);
     };
 
-    glm::vec3 disp(0.0f);
     int count = std::clamp(waveCount, 0, MAX_WAVES);
-    for (int i = 0; i < count; ++i) {
-        const glm::vec4& dsl = waveDirSteepLen[i];
-        const glm::vec4& aps = waveAmpPhaseSpeed[i];
+    auto evalAtRest = [&](float rx, float rz) -> glm::vec3 {
+        glm::vec2 rXZ(rx, rz);
+        glm::vec3 disp(0.0f);
+        for (int i = 0; i < count; ++i) {
+            const glm::vec4& dsl = waveDirSteepLen[i];
+            const glm::vec4& aps = waveAmpPhaseSpeed[i];
 
-        float lambda = dsl.w;
-        float amp = aps.x;
-        if (amp <= 1e-5f) continue;
+            float lambda = dsl.w;
+            float amp = aps.x;
+            if (amp <= 1e-5f) continue;
 
-        float atten = 1.0f - smoothstepf(lambda * 14.0f, lambda * 36.0f, camDist);
-        if (atten <= 0.001f) continue;
+            float atten = 1.0f - smoothstepf(lambda * 14.0f, lambda * 36.0f, camDist);
+            if (atten <= 0.001f) continue;
 
-        float a = amp * atten;
-        float k = (2.0f * PI) / lambda;
-        glm::vec2 dir(dsl.x, dsl.y);
-        float phase = k * glm::dot(dir, restXZ) - aps.z * time + aps.y;
+            float a = amp * atten;
+            float k = (2.0f * PI) / lambda;
+            glm::vec2 dir(dsl.x, dsl.y);
+            float phase = k * glm::dot(dir, rXZ) - aps.z * time + aps.y;
 
-        float c = std::cos(phase);
-        float s = std::sin(phase);
-        disp.x += dsl.z * a * dir.x * c;
-        disp.z += dsl.z * a * dir.y * c;
-        disp.y += a * s;
+            float c = std::cos(phase);
+            float s = std::sin(phase);
+            disp.x += dsl.z * a * dir.x * c;
+            disp.z += dsl.z * a * dir.y * c;
+            disp.y += a * s;
+        }
+        return glm::vec3(rx + disp.x, disp.y, rz + disp.z);
+    };
+
+    // Fixed-point inversion to find the rest XZ whose Gerstner displacement lands at (worldX, worldZ)
+    glm::vec2 restXZ(worldX, worldZ);
+    for (int iter = 0; iter < 3; ++iter) {
+        glm::vec3 s = evalAtRest(restXZ.x, restXZ.y);
+        restXZ.x -= (s.x - worldX);
+        restXZ.y -= (s.z - worldZ);
     }
 
-    return glm::vec3(worldX + disp.x, disp.y, worldZ + disp.z);
+    return evalAtRest(restXZ.x, restXZ.y);
 }

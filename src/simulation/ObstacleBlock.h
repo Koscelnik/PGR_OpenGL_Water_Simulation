@@ -83,4 +83,35 @@ struct ObstacleBlock {
         outMaxY = tMax;
         return true;
     }
+
+    /// Ray-OBB intersection test in world space. Returns true if ray hits and sets outT >= 0.
+    bool intersectRay(const glm::vec3& rayOrigin, const glm::vec3& rayDir, float& outT) const {
+        if (!enabled) return false;
+        glm::mat4 invM = glm::inverse(getModelMatrix());
+        glm::vec3 localOrigin = glm::vec3(invM * glm::vec4(rayOrigin, 1.0f));
+        glm::vec3 localDir    = glm::vec3(invM * glm::vec4(rayDir, 0.0f));
+
+        float tMin = -1e9f;
+        float tMax =  1e9f;
+        const float p[3] = { localOrigin.x, localOrigin.y, localOrigin.z };
+        const float d[3] = { localDir.x, localDir.y, localDir.z };
+
+        for (int i = 0; i < 3; ++i) {
+            if (std::abs(d[i]) < 1e-6f) {
+                if (std::abs(p[i]) > 0.5f) return false;
+            } else {
+                float invD = 1.0f / d[i];
+                float t1 = (-0.5f - p[i]) * invD;
+                float t2 = ( 0.5f - p[i]) * invD;
+                if (t1 > t2) std::swap(t1, t2);
+                tMin = std::max(tMin, t1);
+                tMax = std::min(tMax, t2);
+                if (tMin > tMax) return false;
+            }
+        }
+
+        if (tMax < 0.0f) return false;
+        outT = (tMin >= 0.0f) ? tMin : tMax;
+        return true;
+    }
 };

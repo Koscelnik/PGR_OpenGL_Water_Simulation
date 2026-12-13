@@ -79,6 +79,11 @@ void Window::getMousePosition(double& x, double& y) const {
     glfwGetCursorPos(window, &x, &y);
 }
 
+void Window::setVSync(bool enabled) {
+    vsyncEnabled = enabled;
+    glfwSwapInterval(enabled ? 1 : 0);
+}
+
 void Window::framebufferSizeCallback(GLFWwindow* win, int w, int h) {
     Window* self = static_cast<Window*>(glfwGetWindowUserPointer(win));
     if (self) {

@@ -39,6 +39,12 @@ void Renderer::beginFrame(const Camera& camera, int viewportW, int viewportH) {
     projMatrix = camera.getProjectionMatrix(aspect);
     cameraPos  = camera.getPosition();
 
+    if (msaaEnabled) {
+        glEnable(GL_MULTISAMPLE);
+    } else {
+        glDisable(GL_MULTISAMPLE);
+    }
+
     glViewport(0, 0, viewportW, viewportH);
     glClearColor(clearColor.r, clearColor.g, clearColor.b, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
@@ -52,7 +58,8 @@ void Renderer::renderSky(const OceanParams& params) {
 void Renderer::renderOcean(const OceanParams& params, float totalTime,
                            const glm::vec2& localCenter, float localHalfW, float localHalfH) {
     oceanRenderer.draw(params, viewMatrix, projMatrix, cameraPos, params.getSunDirection(),
-                       totalTime, wireframe, localCenter, localHalfW, localHalfH);
+                       totalTime, wireframe, localCenter, localHalfW, localHalfH,
+                       boatWakePoints, boatWakeCount, boatWakeBounds);
 }
 
 void Renderer::renderWater(WaterMesh& mesh, float totalTime) {
@@ -86,6 +93,15 @@ void Renderer::renderWater(WaterMesh& mesh, float totalTime) {
         activeShader->setFloat("uFoamThreshold", localFoamThreshold);
         activeShader->setFloat("uFoamIntensity", localFoamIntensity);
         activeShader->setVec3("uFoamColor", localFoamColor);
+
+        if (localShaderMode == LocalWaterShaderMode::SharpWaveFoam ||
+            localShaderMode == LocalWaterShaderMode::Combined) {
+            activeShader->setInt("uBoatWakeCount", boatWakeCount);
+            activeShader->setVec4("uBoatWakeBounds", boatWakeBounds);
+            if (boatWakeCount > 0) {
+                activeShader->setVec4Array("uBoatWake", boatWakePoints, boatWakeCount);
+            }
+        }
     }
 
     glEnable(GL_BLEND);
@@ -105,6 +121,16 @@ void Renderer::renderWater(WaterMesh& mesh, float totalTime) {
 void Renderer::renderObstacles(const std::vector<ObstacleBlock>& blocks, int selectedIdx) {
     glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
     obstacleRenderer.draw(blocks, selectedIdx, viewMatrix, projMatrix, cameraPos, lightDir);
+}
+
+void Renderer::renderObstaclePreview(const ObstacleBlock& previewBlock) {
+    std::vector<ObstacleBlock> single{ previewBlock };
+    glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+    obstacleRenderer.draw(single, 0, viewMatrix, projMatrix, cameraPos, lightDir);
+}
+
+void Renderer::setBoatWake(const BoatController& boat) {
+    boat.getWakeUniformData(boatWakePoints, boatWakeCount, boatWakeBounds);
 }
 
 void Renderer::renderBoat(const BoatController& boat) {

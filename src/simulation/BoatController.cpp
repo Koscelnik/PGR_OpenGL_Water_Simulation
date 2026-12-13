@@ -20,6 +20,8 @@ void BoatController::spawn(const glm::vec3& pos, float initialYawDeg) {
     verticalVelocity = 0.0f;
     currentSteer = 0.0f;
     cameraOrbitYawOffset = 0.0f;
+    wakeTrail.clear();
+    wakeEmitTimer = 0.0f;
 }
 
 void BoatController::despawn() {
@@ -30,6 +32,8 @@ void BoatController::despawn() {
     speed = 0.0f;
     verticalVelocity = 0.0f;
     currentSteer = 0.0f;
+    wakeTrail.clear();
+    wakeEmitTimer = 0.0f;
 }
 
 void BoatController::setThirdPersonCamera(bool enabled) {
@@ -176,6 +180,44 @@ void BoatController::update(float dt,
     float rotLerp = 1.0f - std::exp(-8.0f * dt);
     pitchDeg += (targetPitch - pitchDeg) * rotLerp;
     rollDeg  += (targetRoll - rollDeg) * rotLerp;
+
+    // Age and emit persistent foam wake trail
+    for (auto& sample : wakeTrail) {
+        sample.age += dt;
+        sample.width += dt * (0.36f + 0.08f * sample.baseStrength);
+    }
+    wakeTrail.erase(
+        std::remove_if(wakeTrail.begin(), wakeTrail.end(),
+                       [](const WakeSample& s) { return s.age >= 10.0f; }),
+        wakeTrail.end());
+
+    if (enableWake) {
+        wakeEmitTimer += dt;
+        float speedAbs = std::abs(speed);
+        float speedNorm = std::clamp(speedAbs / std::max(maxSpeed, 1.0f), 0.0f, 1.6f);
+
+        if (speedAbs > 0.35f || std::abs(verticalVelocity) > 0.15f) {
+            glm::vec2 sternXZ(position.x - fwd.x * (hullLength * 0.42f),
+                              position.z - fwd.z * (hullLength * 0.42f));
+            float minEmitDist = std::clamp(0.75f + speedAbs * 0.045f, 0.75f, 1.50f);
+            bool shouldEmit = wakeTrail.empty() ||
+                              glm::distance(sternXZ, wakeTrail.back().pos) >= minEmitDist ||
+                              wakeEmitTimer >= 0.16f;
+            if (shouldEmit) {
+                float baseStr = std::clamp(0.35f + 0.85f * speedNorm, 0.25f, 1.25f) *
+                                std::clamp(wakeStrength / 4.2f, 0.25f, 2.0f);
+                float initW = std::max(hullWidth * 0.52f, wakeRadius * 0.65f);
+                wakeTrail.push_back({ sternXZ, initW, baseStr, 0.0f });
+                if (wakeTrail.size() > static_cast<size_t>(MAX_WAKE_POINTS - 2)) {
+                    wakeTrail.erase(wakeTrail.begin());
+                }
+                wakeEmitTimer = 0.0f;
+            }
+        }
+    } else {
+        wakeTrail.clear();
+        wakeEmitTimer = 0.0f;
+    }
 }
 
 void BoatController::emitWake(WaterSimulation& sim, float dt, float totalTime, float throttleInput) {
@@ -235,4 +277,52 @@ std::vector<BoatRenderPart> BoatController::getRenderParts() const {
 
     parts.push_back({model, hullColor});
     return parts;
+}
+
+void BoatController::getWakeUniformData(glm::vec4 outPoints[MAX_WAKE_POINTS], int& outCount, glm::vec4& outBounds) const {
+    outCount = 0;
+    outBounds = glm::vec4(0.0f);
+    if (!enableWake) return;
+
+    float minX =  1e9f, minZ =  1e9f;
+    float maxX = -1e9f, maxZ = -1e9f;
+    float maxW = 0.0f;
+
+    auto pushPoint = [&](const glm::vec2& p, float w, float s) {
+        if (outCount >= MAX_WAKE_POINTS) return;
+        outPoints[outCount++] = glm::vec4(p.x, p.y, w, s);
+        minX = std::min(minX, p.x);
+        minZ = std::min(minZ, p.y);
+        maxX = std::max(maxX, p.x);
+        maxZ = std::max(maxZ, p.y);
+        maxW = std::max(maxW, w);
+    };
+
+    for (const auto& sample : wakeTrail) {
+        if (outCount >= MAX_WAKE_POINTS - 2) break;
+        float life = std::clamp(1.0f - sample.age / 10.0f, 0.0f, 1.0f);
+        float s = sample.baseStrength * std::pow(life, 1.35f);
+        if (s > 0.005f) {
+            pushPoint(sample.pos, sample.width, s);
+        }
+    }
+
+    if (active) {
+        glm::vec3 fwd = getForward();
+        float speedNorm = std::clamp(std::abs(speed) / std::max(maxSpeed, 1.0f), 0.0f, 1.6f);
+        float liveStr = std::clamp(0.28f + 0.90f * speedNorm, 0.25f, 1.35f) *
+                        std::clamp(wakeStrength / 4.2f, 0.25f, 2.0f);
+        float sternW = std::max(hullWidth * 0.55f, wakeRadius * 0.65f);
+        glm::vec2 sternXZ(position.x - fwd.x * (hullLength * 0.42f),
+                          position.z - fwd.z * (hullLength * 0.42f));
+        glm::vec2 midBowXZ(position.x + fwd.x * (hullLength * 0.20f),
+                           position.z + fwd.z * (hullLength * 0.20f));
+        pushPoint(sternXZ, sternW, liveStr);
+        pushPoint(midBowXZ, hullWidth * 0.42f, liveStr * 0.72f);
+    }
+
+    if (outCount >= 2) {
+        float pad = maxW + 1.5f;
+        outBounds = glm::vec4(minX - pad, minZ - pad, maxX + pad, maxZ + pad);
+    }
 }

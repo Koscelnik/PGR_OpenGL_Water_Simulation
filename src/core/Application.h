@@ -58,5 +58,19 @@ private:
     bool      isDisturbing = false;
     bool      lastLmbState = false;
 
+    // Obstacle cursor manipulation state
+    bool      isManipulatingObstacle = false;
+    glm::vec3 obstacleDragStartWorld{0.0f};
+    glm::vec3 obstacleDragOffset{0.0f};
+    glm::vec3 obstacleStartRot{0.0f};
+    glm::vec3 obstacleStartScale{1.0f};
+    float     obstacleDragAccumX = 0.0f;
+    float     obstacleDragAccumY = 0.0f;
+    bool      lastDelKeyState = false;
+    bool      lastQKeyState = false;
+    bool      lastEKeyState = false;
+
+    glm::vec2 localGridDriftOffset{0.0f};
+
     std::vector<uint8_t> obstacleGrid;
 };
