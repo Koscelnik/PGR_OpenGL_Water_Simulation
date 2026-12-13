@@ -1,12 +1,30 @@
 #include "core/Window.h"
 #include <glad/gl.h>
 #include <GLFW/glfw3.h>
+#include <algorithm>
 #include <cstdio>
 
+static void glfwErrorCallback(int error, const char* description) {
+    fprintf(stderr, "[GLFW Error %d] %s\n", error, description ? description : "Unknown");
+    fflush(stderr);
+}
+
 bool Window::init(int w, int h, const char* title) {
+    glfwSetErrorCallback(glfwErrorCallback);
+
     if (!glfwInit()) {
         fprintf(stderr, "Failed to initialize GLFW\n");
+        fflush(stderr);
         return false;
+    }
+
+    if (GLFWmonitor* mon = glfwGetPrimaryMonitor()) {
+        int wx = 0, wy = 0, ww = 0, wh = 0;
+        glfwGetMonitorWorkarea(mon, &wx, &wy, &ww, &wh);
+        if (ww > 200 && wh > 200) {
+            w = std::min(w, ww - 40);
+            h = std::min(h, wh - 80);
+        }
     }
 
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 4);
@@ -16,7 +34,14 @@ bool Window::init(int w, int h, const char* title) {
 
     window = glfwCreateWindow(w, h, title, nullptr, nullptr);
     if (!window) {
-        fprintf(stderr, "Failed to create GLFW window\n");
+        fprintf(stderr, "4x MSAA window creation failed; retrying without MSAA...\n");
+        fflush(stderr);
+        glfwWindowHint(GLFW_SAMPLES, 0);
+        window = glfwCreateWindow(w, h, title, nullptr, nullptr);
+    }
+    if (!window) {
+        fprintf(stderr, "Failed to create GLFW window (OpenGL 4.1 Core required)\n");
+        fflush(stderr);
         glfwTerminate();
         return false;
     }
@@ -27,6 +52,7 @@ bool Window::init(int w, int h, const char* title) {
     int version = gladLoadGL(glfwGetProcAddress);
     if (!version) {
         fprintf(stderr, "Failed to initialize GLAD\n");
+        fflush(stderr);
         return false;
     }
 
@@ -41,8 +67,11 @@ bool Window::init(int w, int h, const char* title) {
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
-    printf("OpenGL %s\n", glGetString(GL_VERSION));
-    printf("Renderer: %s\n", glGetString(GL_RENDERER));
+    const char* glVer = reinterpret_cast<const char*>(glGetString(GL_VERSION));
+    const char* glRen = reinterpret_cast<const char*>(glGetString(GL_RENDERER));
+    printf("OpenGL %s\n", glVer ? glVer : "<unknown>");
+    printf("Renderer: %s\n", glRen ? glRen : "<unknown>");
+    fflush(stdout);
 
     return true;
 }

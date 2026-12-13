@@ -3,28 +3,61 @@
 #include <fstream>
 #include <sstream>
 #include <cstdio>
+#include <vector>
+
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#elif defined(__linux__)
+#include <unistd.h>
+#endif
+
+static std::string getExecutableDir() {
+#ifdef _WIN32
+    char buf[MAX_PATH];
+    DWORD len = GetModuleFileNameA(nullptr, buf, MAX_PATH);
+    if (len == 0 || len >= MAX_PATH) return "";
+    std::string full(buf, len);
+    size_t pos = full.find_last_of("\\/");
+    return (pos != std::string::npos) ? full.substr(0, pos) : "";
+#elif defined(__linux__)
+    char buf[4096];
+    ssize_t len = readlink("/proc/self/exe", buf, sizeof(buf) - 1);
+    if (len <= 0) return "";
+    std::string full(buf, static_cast<size_t>(len));
+    size_t pos = full.find_last_of('/');
+    return (pos != std::string::npos) ? full.substr(0, pos) : "";
+#else
+    return "";
+#endif
+}
 
 std::string Shader::readFile(const std::string& path) {
-    std::ifstream file(path);
-    if (!file.is_open()) {
-        std::ifstream f1("../" + path);
-        if (f1.is_open()) {
-            std::stringstream ss;
-            ss << f1.rdbuf();
-            return ss.str();
-        }
-        std::ifstream f2("../../" + path);
-        if (f2.is_open()) {
-            std::stringstream ss;
-            ss << f2.rdbuf();
-            return ss.str();
-        }
-        fprintf(stderr, "Failed to open shader file: %s\n", path.c_str());
-        return "";
+    const std::string exeDir = getExecutableDir();
+    std::vector<std::string> candidates;
+    candidates.push_back(path);
+    if (!exeDir.empty()) {
+        candidates.push_back(exeDir + "/" + path);
+        candidates.push_back(exeDir + "/../" + path);
+        candidates.push_back(exeDir + "/../../" + path);
     }
-    std::stringstream ss;
-    ss << file.rdbuf();
-    return ss.str();
+    candidates.push_back("../" + path);
+    candidates.push_back("../../" + path);
+
+    for (const auto& candidate : candidates) {
+        std::ifstream file(candidate);
+        if (file.is_open()) {
+            std::stringstream ss;
+            ss << file.rdbuf();
+            return ss.str();
+        }
+    }
+
+    fprintf(stderr, "Failed to open shader file: %s (exeDir: %s)\n",
+            path.c_str(), exeDir.empty() ? "<unknown>" : exeDir.c_str());
+    fprintf(stderr, "Make sure the 'shaders/' folder is extracted next to WaterSim.exe.\n");
+    fflush(stderr);
+    return "";
 }
 
 GLuint Shader::compileShader(GLenum type, const std::string& source, const std::string& label) {

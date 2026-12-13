@@ -12,7 +12,13 @@ int main() {
     Application app;
 
     if (!app.init(1600, 900, "Water Surface Simulation - OpenGL")) {
-        fprintf(stderr, "Failed to initialize application.\n");
+        fprintf(stderr, "\nFailed to initialize application.\n");
+        fprintf(stderr, "Hints:\n");
+        fprintf(stderr, "  1. Ensure the 'shaders/' folder is in the same folder as WaterSim.exe.\n");
+        fprintf(stderr, "  2. Ensure your GPU drivers support OpenGL 4.1 Core.\n");
+        fprintf(stderr, "\nPress Enter to exit...\n");
+        fflush(stderr);
+        getchar();
         return -1;
     }
 
